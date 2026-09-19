@@ -1,0 +1,14 @@
+const express = require("express");
+const protect = require("../middleware/authMiddleware");
+const authorize = require("../middleware/roleMiddleware");
+const controller = require("../controllers/analyticsController");
+const router = express.Router();
+router.use(protect, authorize("admin"));
+router.get("/summary", controller.summary);
+router.get("/categories", controller.categories);
+router.get("/locations", controller.locations);
+router.get("/location-categories", controller.locationCategories);
+router.get("/time", controller.time);
+router.get("/hotspots", controller.hotspots);
+router.get("/resolution-time", controller.resolutionTime);
+module.exports = router;

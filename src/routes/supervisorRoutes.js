@@ -1,0 +1,11 @@
+const express = require("express");
+const protect = require("../middleware/authMiddleware");
+const authorize = require("../middleware/roleMiddleware");
+const { createStaff, getStaff, updateStaff, deactivateStaff } = require("../controllers/supervisorController");
+const router = express.Router();
+router.use(protect, authorize("supervisor"));
+router.post("/staff", createStaff);
+router.get("/staff", getStaff);
+router.put("/staff/:id", updateStaff);
+router.patch("/staff/:id/deactivate", deactivateStaff);
+module.exports = router;

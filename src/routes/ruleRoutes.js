@@ -1,0 +1,15 @@
+const express = require("express");
+const protect = require("../middleware/authMiddleware");
+const authorize = require("../middleware/roleMiddleware");
+const { createRule, getRules, updateRule, toggleRule } = require("../controllers/ruleController");
+const router = express.Router();
+router.use(protect, authorize("admin"));
+router.post("/sla", createRule);
+router.get("/sla", getRules);
+router.put("/sla/:id", updateRule);
+router.patch("/sla/:id/toggle", toggleRule);
+router.post("/", createRule);
+router.get("/", getRules);
+router.put("/:id", updateRule);
+router.patch("/:id/toggle", toggleRule);
+module.exports = router;
