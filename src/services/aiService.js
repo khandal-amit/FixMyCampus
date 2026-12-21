@@ -43,13 +43,25 @@ const classifyIssue = (title, description) => {
         }
     }
 
+    // Prioritize immediate threats to personal safety.
+    const criticalRiskPattern =
+        /fire|electric shock|electrocution|sparking|gas leak|explosion|life[- ]?threatening|emergency/i;
+
+    // High priority includes hazards that can cause slips, falls or injury,
+    // as well as serious/ongoing facility failures.
+    const highRiskPattern =
+        /slip(?:ping)?|trip(?:ping)?|fall(?:ing)? risk|slippery|wet floor|floor is wet|water (?:is )?accumulat(?:ing|ed)|continuous(?:ly)? leak(?:ing)?|overflow(?:ing)?|flood(?:ing)?|unsafe|hazard|urgent|completely stopped|major|severe|not working/i;
+
+    const lowPriorityPattern =
+        /minor|small|slightly|cosmetic/i;
+
     let priority = "medium";
 
-    if (/danger|fire|shock|sparking|flood|emergency|unsafe|hazard/i.test(text)) {
+    if (criticalRiskPattern.test(text)) {
         priority = "critical";
-    } else if (/urgent|completely|stopped|major|severe|not working/i.test(text)) {
+    } else if (highRiskPattern.test(text)) {
         priority = "high";
-    } else if (/minor|small|slightly/i.test(text)) {
+    } else if (lowPriorityPattern.test(text)) {
         priority = "low";
     }
 
