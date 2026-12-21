@@ -314,6 +314,43 @@ const getQueue = async (req, res) => {
     return getIssues(req, res);
 };
 
+const confirmIssuePriority = async (req, res) => {
+    try {
+        const { priority } = req.body;
+        const validPriorities = ["low", "medium", "high", "critical"];
+        if (!validPriorities.includes(priority)) {
+            return res.status(400).json({ message: "Select a valid priority" });
+        }
+
+        const issue = await Issue.findById(req.params.id);
+        if (!issue) {
+            return res.status(404).json({ message: "Issue not found" });
+        }
+        if (issue.status !== "reported" || issue.assignedTo) {
+            return res.status(409).json({ message: "Priority can only be confirmed before the issue is assigned" });
+        }
+
+        const previousPriority = issue.priority;
+        issue.priority = priority;
+        issue.priorityConfirmed = true;
+        issue.priorityConfirmedBy = req.user.userId;
+        issue.priorityConfirmedAt = new Date();
+        await issue.save();
+
+        await createAuditLog({
+            issueId: issue._id,
+            userId: req.user.userId,
+            action: "priority_confirmed",
+            details: `Supervisor confirmed priority: ${previousPriority} → ${priority}`
+        });
+
+        return res.json({ message: "Issue priority confirmed successfully", issue });
+    } catch (error) {
+        console.error("Confirm issue priority error:", error.message);
+        return res.status(500).json({ message: "Server error" });
+    }
+};
+
 const assignIssue = async (req, res) => {
     try {
         const issueId = req.params.id;
@@ -330,6 +367,10 @@ const assignIssue = async (req, res) => {
             return res.status(404).json({
                 message: "Issue not found"
             });
+        }
+
+        if (!issue.priorityConfirmed) {
+            return res.status(409).json({ message: "Supervisor must confirm the issue priority before assignment" });
         }
 
         // Assignment is a one-time operation. Only an unassigned report
@@ -884,6 +925,7 @@ module.exports = {
     getMyIssues,
     getQueue,
     assignIssue,
+    confirmIssuePriority,
     getAssignedIssues,
     updateIssueStatus,
     closeIssue,
