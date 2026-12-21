@@ -17,6 +17,9 @@ const issueSchema = new mongoose.Schema(
             index: true
         },
         aiCategory: String,
+        priorityConfirmed: { type: Boolean, default: false, index: true },
+        priorityConfirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+        priorityConfirmedAt: { type: Date, default: null },
         aiPriority: String,
         aiConfidence: { type: Number, min: 0, max: 1 },
         embedding: { type: [Number], select: false },
