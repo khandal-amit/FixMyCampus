@@ -278,9 +278,13 @@ const getIssues = async (req, res) => {
             supervisorId: req.user.userId
         }).distinct("_id");
 
-        filter.assignedTo = {
-            $in: staffIds
-        };
+        // Supervisors can see new unassigned reports so they can
+        // assign them to eligible staff in their own team. Once assigned,
+        // each supervisor only sees issues assigned to their own staff.
+        filter.$or = [
+            { assignedTo: { $in: staffIds } },
+            { status: "reported", assignedTo: null }
+        ];
     }
 
     const issues = await Issue.find(filter)
