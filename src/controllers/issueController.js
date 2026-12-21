@@ -332,15 +332,12 @@ const assignIssue = async (req, res) => {
             });
         }
 
-        const allowedStatuses = [
-            "reported",
-            "assigned",
-            "rejected"
-        ];
-
-        if (!allowedStatuses.includes(issue.status)) {
-            return res.status(400).json({
-                message: "This issue cannot be assigned now"
+        // Assignment is a one-time operation. Only an unassigned report
+        // can enter the assignment flow; use a separate future workflow
+        // if a deliberate reassignment is ever required.
+        if (issue.status !== "reported" || issue.assignedTo) {
+            return res.status(409).json({
+                message: "This issue has already been assigned or is no longer available for assignment"
             });
         }
 
@@ -478,7 +475,8 @@ const updateIssueStatus = async (req, res) => {
         }
 
         const allowedTransitions = {
-            reported: ["assigned", "rejected"],
+            // "assigned" is set only by the dedicated assignIssue endpoint.
+            reported: ["rejected"],
             assigned: ["in_progress", "rejected"],
             in_progress: ["resolved", "rejected"],
             resolved: ["closed"],
