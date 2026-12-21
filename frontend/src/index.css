@@ -65,3 +65,15 @@ main .panel h3, main .panel h2 { color: #1b2942; }
   .data-table th, .data-table td { padding: 13px 14px; }
 }
 
+.password-field { position: relative; }
+.password-field .field { padding-right: 82px; }
+.password-toggle {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border: 0; background: transparent; color: #52627d; padding: 6px;
+  border-radius: 7px; font-size: 12px; font-weight: 700;
+}
+.password-toggle:hover { background: #f0f4ff; color: #3157ce; }
+.password-toggle:focus-visible { outline: 2px solid #4169e1; outline-offset: 2px; }
+.password-toggle svg { flex: 0 0 auto; }
+
