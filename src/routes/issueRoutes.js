@@ -13,6 +13,7 @@ router.get("/mine", protect, authorize("reporter"), controller.getMyIssues);
 router.get("/assigned", protect, authorize("staff"), controller.getAssignedIssues);
 router.get("/queue", protect, authorize("staff", "supervisor", "admin"), controller.getQueue);
 router.get("/", protect, authorize("reporter", "staff", "supervisor", "admin"), controller.getIssues);
+router.patch("/:id/priority", protect, authorize("supervisor", "admin"), controller.confirmIssuePriority);
 router.patch("/:id/assign", protect, authorize("supervisor", "admin"), controller.assignIssue);
 router.patch("/:id/status", protect, authorize("staff", "supervisor", "admin"), controller.updateIssueStatus);
 router.patch("/:id/merge", protect, authorize("reporter", "admin", "supervisor"), controller.mergeIssue);
