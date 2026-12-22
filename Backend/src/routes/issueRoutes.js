@@ -8,7 +8,7 @@ const router = express.Router();
 
 router.post("/", protect, authorize("reporter"), upload.single("image"), controller.createIssue);
 router.post("/classify", protect, authorize("reporter", "staff", "supervisor", "admin"), controller.classifyOnly);
-router.post("/check-duplicate", protect, authorize("reporter", "staff", "supervisor", "admin"), controller.checkDuplicate);
+router.post("/check-duplicate", protect, authorize("supervisor", "admin"), controller.checkDuplicate);
 router.get("/mine", protect, authorize("reporter"), controller.getMyIssues);
 router.get("/assigned", protect, authorize("staff"), controller.getAssignedIssues);
 router.get("/queue", protect, authorize("staff", "supervisor", "admin"), controller.getQueue);
