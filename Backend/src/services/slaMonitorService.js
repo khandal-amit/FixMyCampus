@@ -3,9 +3,14 @@ const User = require("../models/User");
 const createAuditLog = require("./auditService");
 const createNotification = require("./notificationService");
 
-const ACTIVE_STATUSES = ["reported", "assigned", "in_progress"];
+const ACTIVE_STATUSES = ["assigned", "in_progress"];
 
-const hoursFrom = (date) => Math.max(1, Math.round((Date.now() - new Date(date).getTime()) / 3600000));
+const hoursToMilliseconds = (hours) => Math.max(1, Number(hours) || 1) * 60 * 60 * 1000;
+
+const getActiveAdmin = () => User.findOne({
+    role: "admin",
+    isActive: true
+}).sort({ createdAt: 1 });
 
 const monitorSLA = async () => {
     const now = new Date();
@@ -13,6 +18,7 @@ const monitorSLA = async () => {
     let adminEscalations = 0;
     let breaches = 0;
 
+    // Level 0: escalate from assigned staff to their supervisor.
     const staffLevelIssues = await Issue.find({
         status: { $in: ACTIVE_STATUSES },
         escalationLevel: 0,
@@ -20,23 +26,43 @@ const monitorSLA = async () => {
     });
 
     for (const issue of staffLevelIssues) {
-        if (!issue.assignedTo) continue;
+        const staff = issue.assignedTo
+            ? await User.findById(issue.assignedTo).select("supervisorId role")
+            : null;
 
-        const staff = await User.findOne({ _id: issue.assignedTo, role: "staff", isActive: true }).select("supervisorId name");
-        if (!staff?.supervisorId) continue;
+        const supervisor = staff?.role === "staff" && staff.supervisorId
+            ? await User.findOne({
+                _id: staff.supervisorId,
+                role: "supervisor",
+                isActive: true
+            }).select("_id")
+            : null;
 
-        const supervisor = await User.findOne({ _id: staff.supervisorId, role: "supervisor", isActive: true });
-        if (!supervisor) continue;
+        const maxLevel = issue.maxEscalationLevel === 1 ? 1 : 2;
+        const adminFallback = !supervisor ? await getActiveAdmin() : null;
+        const recipient = supervisor || adminFallback;
 
+        // Do not consume the escalation if no responsible recipient exists.
+        if (!recipient) continue;
+
+        const nextDeadline = maxLevel >= 2 && supervisor
+            ? new Date(now.getTime() + hoursToMilliseconds(issue.escalationIntervalHours))
+            : null;
+        const resultingLevel = supervisor ? 1 : 2;
         const updated = await Issue.findOneAndUpdate(
-            { _id: issue._id, escalationLevel: 0, escalationDeadline: { $lte: now } },
+            {
+                _id: issue._id,
+                status: { $in: ACTIVE_STATUSES },
+                escalationLevel: 0,
+                escalationDeadline: { $ne: null, $lte: now }
+            },
             {
                 $set: {
                     isEscalated: true,
-                    escalationLevel: 1,
-                    escalatedTo: supervisor._id,
+                    escalationLevel: resultingLevel,
+                    escalatedTo: recipient._id,
                     escalationDeadline: null,
-                    nextEscalationDeadline: new Date(now.getTime() + hoursFrom(issue.escalationDeadline) * 3600000)
+                    nextEscalationDeadline: nextDeadline
                 }
             },
             { returnDocument: "after" }
@@ -50,33 +76,53 @@ const monitorSLA = async () => {
             action: "escalated",
             previousStatus: issue.status,
             newStatus: issue.status,
-            details: "Automatic SLA escalation from staff level to supervisor level"
+            details: supervisor
+                ? "Automatic SLA escalation from assigned staff to supervisor level"
+                : "Automatic SLA escalation routed to admin because no active supervisor was available"
         });
 
         await createNotification({
-            recipient: supervisor._id,
+            recipient: recipient._id,
             issue: issue._id,
             type: "issue_escalated",
-            title: "Issue Escalated",
-            message: `Issue "${issue.title}" has been escalated to you because the staff-level SLA was exceeded.`
+            title: supervisor ? "Issue Escalated" : "Issue Escalated to Admin",
+            message: supervisor
+                ? `Issue "${issue.title}" has been escalated to you because the staff-level SLA was exceeded.`
+                : `Issue "${issue.title}" has been routed to admin because no active supervisor was available.`
         });
 
-        supervisorEscalations++;
+        if (supervisor) supervisorEscalations++;
+        else adminEscalations++;
     }
 
+    // Level 1: only rules configured for two escalation levels reach admin.
     const supervisorLevelIssues = await Issue.find({
         status: { $in: ACTIVE_STATUSES },
         escalationLevel: 1,
+        maxEscalationLevel: 2,
         nextEscalationDeadline: { $ne: null, $lte: now }
     });
 
     for (const issue of supervisorLevelIssues) {
-        const admin = await User.findOne({ role: "admin", isActive: true });
+        const admin = await getActiveAdmin();
         if (!admin) continue;
 
         const updated = await Issue.findOneAndUpdate(
-            { _id: issue._id, escalationLevel: 1, nextEscalationDeadline: { $lte: now } },
-            { $set: { escalationLevel: 2, escalatedTo: admin._id, nextEscalationDeadline: null, isEscalated: true } },
+            {
+                _id: issue._id,
+                status: { $in: ACTIVE_STATUSES },
+                escalationLevel: 1,
+                maxEscalationLevel: 2,
+                nextEscalationDeadline: { $ne: null, $lte: now }
+            },
+            {
+                $set: {
+                    escalationLevel: 2,
+                    escalatedTo: admin._id,
+                    nextEscalationDeadline: null,
+                    isEscalated: true
+                }
+            },
             { returnDocument: "after" }
         );
 
@@ -96,12 +142,13 @@ const monitorSLA = async () => {
             issue: issue._id,
             type: "issue_escalated",
             title: "Issue Escalated to Admin",
-            message: `Issue "${issue.title}" has been escalated to admin because the supervisor-level SLA was exceeded.`
+            message: `Issue "${issue.title}" has been escalated to admin because the supervisor-level escalation interval was exceeded.`
         });
 
         adminEscalations++;
     }
 
+    // SLA breach is independent of escalation and is recorded only once.
     const breachedIssues = await Issue.find({
         status: { $in: ACTIVE_STATUSES },
         slaDeadline: { $ne: null, $lte: now },
@@ -110,30 +157,35 @@ const monitorSLA = async () => {
 
     for (const issue of breachedIssues) {
         const updated = await Issue.findOneAndUpdate(
-            { _id: issue._id, slaBreached: false, slaDeadline: { $lte: now } },
+            {
+                _id: issue._id,
+                status: { $in: ACTIVE_STATUSES },
+                slaBreached: false,
+                slaDeadline: { $ne: null, $lte: now }
+            },
             { $set: { slaBreached: true } },
             { returnDocument: "after" }
         );
+
         if (!updated) continue;
 
-        const recipient = issue.escalatedTo || issue.assignedTo || issue.reportedBy;
-
+        const recipient = updated.escalatedTo || updated.assignedTo || updated.reportedBy;
         await createAuditLog({
-            issueId: issue._id,
+            issueId: updated._id,
             actorType: "system",
             action: "status_changed",
-            previousStatus: issue.status,
-            newStatus: issue.status,
+            previousStatus: updated.status,
+            newStatus: updated.status,
             details: "SLA deadline exceeded. Issue marked as SLA breached."
         });
 
         if (recipient) {
             await createNotification({
                 recipient,
-                issue: issue._id,
+                issue: updated._id,
                 type: "sla_breached",
                 title: "SLA Breached",
-                message: `Issue "${issue.title}" has exceeded its SLA deadline.`
+                message: `Issue "${updated.title}" has exceeded its SLA deadline.`
             });
         }
         breaches++;
