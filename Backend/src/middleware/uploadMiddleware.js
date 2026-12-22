@@ -2,17 +2,11 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 
-// Keep uploads independent of the directory from which npm is started.
-const uploadDir = path.resolve(__dirname, "../../uploads");
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, uploadDir),
-    filename: (req, file, cb) => {
-        const extension = path.extname(file.originalname).toLowerCase();
-        cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`);
-    }
-});
+const hasCloudinaryConfig = Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET
+);
 
 const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
@@ -22,6 +16,25 @@ const fileFilter = (req, file, cb) => {
     }
     cb(null, true);
 };
+
+// Cloud mode keeps the file in memory until it is uploaded to Cloudinary.
+// Local disk mode remains available for development without Cloudinary credentials.
+let storage;
+
+if (hasCloudinaryConfig) {
+    storage = multer.memoryStorage();
+} else {
+    const uploadDir = path.resolve(__dirname, "../../uploads");
+    fs.mkdirSync(uploadDir, { recursive: true });
+
+    storage = multer.diskStorage({
+        destination: (req, file, cb) => cb(null, uploadDir),
+        filename: (req, file, cb) => {
+            const extension = path.extname(file.originalname).toLowerCase();
+            cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`);
+        }
+    });
+}
 
 module.exports = multer({
     storage,
