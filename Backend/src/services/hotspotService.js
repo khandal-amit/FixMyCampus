@@ -1,7 +1,7 @@
 const Issue = require("../models/Issue");
 const LocationStats = require("../models/LocationStats");
 
-const activeMatch = { status: { $ne: "rejected" } };
+const activeMatch = { status: { $nin: ["rejected", "merged"] } };
 
 const getLocationIssueStats = async () => Issue.aggregate([
     { $match: activeMatch },
@@ -48,6 +48,9 @@ const detectHotspots = async () => {
     const previous = await countWindow(previousStart, recentStart);
     const previousMap = new Map(previous.map(x => [`${x._id.location}|${x._id.category}`, x.count]));
     const hotspots = [];
+
+    // Clear old hotspot flags first so locations that no longer qualify do not remain stale.
+    await LocationStats.updateMany({ isHotspot: true }, { $set: { isHotspot: false } });
 
     for (const row of recent) {
         const key = `${row._id.location}|${row._id.category}`;
