@@ -555,11 +555,19 @@ const updateIssueStatus = async (req, res) => {
         }
 
         if (req.user.role === "supervisor") {
-            const allowed = await canManageIssue(issue, req.user);
+            // Supervisors may reject new, unassigned reports from the review queue.
+            // Other status changes remain limited to issues assigned to their own staff.
+            const canRejectUnassignedReport =
+                status === "rejected" &&
+                issue.status === "reported" &&
+                !issue.assignedTo;
+
+            const allowed = canRejectUnassignedReport ||
+                await canManageIssue(issue, req.user);
 
             if (!allowed) {
                 return res.status(403).json({
-                    message: "You can manage only your staff issues"
+                    message: "You can manage only unassigned reports awaiting review or issues assigned to your staff"
                 });
             }
         }
