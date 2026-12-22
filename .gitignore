@@ -1,4 +1,25 @@
-node_modules
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables
 .env
-uploads/*
-!uploads/.gitkeep
+.env.*
+!.env.example
+
+# Uploads
+Backend/uploads/*
+!Backend/uploads/.gitkeep
+
+# Build output
+frontend/dist/
+frontend/build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
