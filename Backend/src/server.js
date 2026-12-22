@@ -21,7 +21,10 @@ const analyticsRoutes = require("./routes/analyticsRoutes");
 const app = express();
 
 app.disable("x-powered-by");
-app.use(helmet());
+// Allow the frontend (different localhost port) to display backend-hosted uploads.
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
 app.use(cors({ origin: true, credentials: true }));
 app.use(morgan("combined"));
 app.use(express.json({ limit: "1mb" }));
