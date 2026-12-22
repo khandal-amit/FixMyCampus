@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
+const Issue = require("../models/Issue");
 const { cleanString, isValidEmail, isStrongEnoughPassword, isValidObjectId } = require("../utils/validation");
 
 const createSupervisor = async (req, res) => {
@@ -39,10 +40,34 @@ const updateSupervisor = async (req, res) => {
 };
 
 const deactivateSupervisor = async (req, res) => {
-    if (!isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid supervisor ID" });
-    const supervisor = await User.findOneAndUpdate({ _id: req.params.id, role: "supervisor" }, { isActive: false }, { returnDocument: "after" }).select("name email role isActive");
-    if (!supervisor) return res.status(404).json({ message: "Supervisor not found" });
-    return res.json({ message: "Supervisor deactivated successfully", supervisor });
+    try {
+        if (!isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid supervisor ID" });
+        const supervisor = await User.findOne({ _id: req.params.id, role: "supervisor", isActive: true });
+        if (!supervisor) return res.status(404).json({ message: "Active supervisor not found" });
+
+        const activeStaffCount = await User.countDocuments({
+            role: "staff",
+            supervisorId: supervisor._id,
+            isActive: true
+        });
+        const activeIssueCount = await Issue.countDocuments({
+            assignedTo: { $in: await User.find({ role: "staff", supervisorId: supervisor._id }).distinct("_id") },
+            status: { $in: ["assigned", "in_progress"] }
+        });
+        if (activeStaffCount > 0 || activeIssueCount > 0) {
+            return res.status(409).json({
+                message: "Transfer or deactivate this supervisor's staff and reassign active issues before deactivation",
+                activeStaffCount,
+                activeIssueCount
+            });
+        }
+
+        supervisor.isActive = false;
+        await supervisor.save();
+        return res.json({ message: "Supervisor deactivated successfully", supervisor: { _id: supervisor._id, name: supervisor.name, email: supervisor.email, role: supervisor.role, isActive: supervisor.isActive } });
+    } catch (error) {
+        return res.status(500).json({ message: "Server error" });
+    }
 };
 
 const getAllStaff = async (req, res) => {
