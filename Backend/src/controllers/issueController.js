@@ -149,10 +149,10 @@ const createIssue = async (req, res) => {
             details: auditMessage
         });
 
+        // Duplicate candidate details are intentionally kept for the
+        // supervisor/admin review endpoint, not exposed to the reporter.
         return res.status(201).json({
             message: "Issue created successfully",
-            duplicateDetected: !!bestDuplicate,
-            duplicateCandidates: candidates,
             issue
         });
     } catch (error) {
