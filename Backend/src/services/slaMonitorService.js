@@ -7,6 +7,11 @@ const ACTIVE_STATUSES = ["assigned", "in_progress"];
 
 const hoursToMilliseconds = (hours) => Math.max(1, Number(hours) || 1) * 60 * 60 * 1000;
 
+const isIssueStillActive = async (issueId) => !!(await Issue.exists({
+    _id: issueId,
+    status: { $in: ACTIVE_STATUSES }
+}));
+
 const getActiveAdmin = () => User.findOne({
     role: "admin",
     isActive: true
@@ -68,7 +73,7 @@ const monitorSLA = async () => {
             { returnDocument: "after" }
         );
 
-        if (!updated) continue;
+        if (!updated || !(await isIssueStillActive(issue._id))) continue;
 
         await createAuditLog({
             issueId: issue._id,
@@ -80,6 +85,10 @@ const monitorSLA = async () => {
                 ? "Automatic SLA escalation from assigned staff to supervisor level"
                 : "Automatic SLA escalation routed to admin because no active supervisor was available"
         });
+
+        // Resolution may happen after the atomic escalation claim. Recheck
+        // immediately before notifying so resolved/closed issues are skipped.
+        if (!(await isIssueStillActive(issue._id))) continue;
 
         await createNotification({
             recipient: recipient._id,
@@ -126,7 +135,7 @@ const monitorSLA = async () => {
             { returnDocument: "after" }
         );
 
-        if (!updated) continue;
+        if (!updated || !(await isIssueStillActive(issue._id))) continue;
 
         await createAuditLog({
             issueId: issue._id,
@@ -136,6 +145,9 @@ const monitorSLA = async () => {
             newStatus: issue.status,
             details: "Automatic SLA escalation from supervisor level to admin level"
         });
+
+        // Recheck status after claiming escalation and before sending notice.
+        if (!(await isIssueStillActive(issue._id))) continue;
 
         await createNotification({
             recipient: admin._id,
@@ -167,7 +179,7 @@ const monitorSLA = async () => {
             { returnDocument: "after" }
         );
 
-        if (!updated) continue;
+        if (!updated || !(await isIssueStillActive(updated._id))) continue;
 
         const recipient = updated.escalatedTo || updated.assignedTo || updated.reportedBy;
         await createAuditLog({
