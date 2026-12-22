@@ -3,6 +3,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const morgan = require("morgan");
+const path = require("path");
 require("dotenv").config();
 
 const connectDB = require("./config/database");
@@ -44,7 +45,8 @@ app.get("/", (req, res) => {
         message: "FixMyCampus API is running"
     });
 });
-app.use("/uploads", express.static("uploads"));
+// Serve uploads from the same absolute directory used by Multer.
+app.use("/uploads", express.static(path.resolve(__dirname, "../uploads")));
 app.use("/api/auth", authRoutes);
 app.use("/api/issues", issueRoutes);
 app.use("/api/admin", adminRoutes);
