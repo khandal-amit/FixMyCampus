@@ -93,7 +93,7 @@ const forgotPassword = async (req, res) => {
         user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
         await user.save();
 
-        const resetUrl = `${frontendUrl.replace(/\\/+$/, "")}/reset-password/${token}`;
+        const resetUrl = `${frontendUrl.replace(/\/+$/, "")}/reset-password/${token}`;
         const emailResponse = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: {
