@@ -12,7 +12,8 @@
     "test:duplicate": "node src/utils/testDuplicateDetection.js",
     "test:threshold": "node src/utils/testThreshold.js",
     "test:hotspot": "node src/utils/testHotspot.js",
-    "migrate:merged-issues": "node src/utils/migrateMergedIssueStatuses.js"
+    "migrate:merged-issues": "node src/utils/migrateMergedIssueStatuses.js",
+    "check": "find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.7.2",
