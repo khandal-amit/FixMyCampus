@@ -11,7 +11,8 @@
     "test:similarity": "node src/utils/testSimilarity.js",
     "test:duplicate": "node src/utils/testDuplicateDetection.js",
     "test:threshold": "node src/utils/testThreshold.js",
-    "test:hotspot": "node src/utils/testHotspot.js"
+    "test:hotspot": "node src/utils/testHotspot.js",
+    "migrate:merged-issues": "node src/utils/migrateMergedIssueStatuses.js"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.7.2",
