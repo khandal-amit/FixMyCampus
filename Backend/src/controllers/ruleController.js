@@ -10,7 +10,9 @@ const validateRuleInput = body => {
     if (!name || name.length > 100 || !Number.isFinite(slaHours) || slaHours < 1 || slaHours > 720 || !Number.isFinite(escalationAfterHours) || escalationAfterHours < 1 || escalationAfterHours > slaHours) return null;
     if (body.category != null && !categories.includes(body.category)) return null;
     if (body.priority != null && !priorities.includes(body.priority)) return null;
-    return { name, slaHours, escalationAfterHours, category: body.category || null, priority: body.priority || null, escalationLevel: Number(body.escalationLevel) || 1 };
+    const escalationLevel = body.escalationLevel == null ? 1 : Number(body.escalationLevel);
+    if (!Number.isInteger(escalationLevel) || ![1, 2].includes(escalationLevel)) return null;
+    return { name, slaHours, escalationAfterHours, category: body.category || null, priority: body.priority || null, escalationLevel };
 };
 
 const createRule = async (req, res) => {
