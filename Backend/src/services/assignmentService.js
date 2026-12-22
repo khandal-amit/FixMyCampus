@@ -13,7 +13,8 @@ const getRecommendedStaff = async (issue, supervisorId = null) => {
     }
 
     const staff = await User.find(filter)
-        .select("name email staffCategory supervisorId");
+        .select("name email staffCategory supervisorId")
+        .lean();
 
     if (staff.length === 0) {
         return {
@@ -22,24 +23,27 @@ const getRecommendedStaff = async (issue, supervisorId = null) => {
         };
     }
 
-    const candidates = [];
-
-    for (const member of staff) {
-        const activeIssueCount = await Issue.countDocuments({
-            assignedTo: member._id,
-            status: {
-                $in: ["assigned", "in_progress"]
+    const staffIds = staff.map(member => member._id);
+    const workloadRows = await Issue.aggregate([
+        {
+            $match: {
+                assignedTo: { $in: staffIds },
+                status: { $in: ["assigned", "in_progress"] }
             }
-        });
+        },
+        { $group: { _id: "$assignedTo", activeIssueCount: { $sum: 1 } } }
+    ]);
+    const workloadByStaffId = new Map(
+        workloadRows.map(row => [String(row._id), row.activeIssueCount])
+    );
 
-        candidates.push({
-            id: member._id,
-            name: member.name,
-            email: member.email,
-            staffCategory: member.staffCategory,
-            activeIssueCount
-        });
-    }
+    const candidates = staff.map(member => ({
+        id: member._id,
+        name: member.name,
+        email: member.email,
+        staffCategory: member.staffCategory,
+        activeIssueCount: workloadByStaffId.get(String(member._id)) || 0
+    }));
 
     candidates.sort((a, b) => {
         if (a.activeIssueCount !== b.activeIssueCount) {
