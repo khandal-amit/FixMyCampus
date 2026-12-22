@@ -16,7 +16,8 @@ router.get("/", protect, authorize("reporter", "staff", "supervisor", "admin"), 
 router.patch("/:id/priority", protect, authorize("supervisor", "admin"), controller.confirmIssuePriority);
 router.patch("/:id/assign", protect, authorize("supervisor", "admin"), controller.assignIssue);
 router.patch("/:id/status", protect, authorize("staff", "supervisor", "admin"), controller.updateIssueStatus);
-router.patch("/:id/merge", protect, authorize("reporter", "admin", "supervisor"), controller.mergeIssue);
+router.get("/:id/duplicate-candidates", protect, authorize("admin", "supervisor"), controller.getDuplicateCandidates);
+router.patch("/:id/merge", protect, authorize("admin", "supervisor"), controller.mergeIssue);
 router.patch("/:id/close", protect, authorize("supervisor", "admin"), controller.closeIssue);
 router.get("/:id/recommend-staff", protect, authorize("supervisor", "admin"), controller.getAssignmentRecommendation);
 router.get("/:id/audit-log", protect, authorize("reporter", "staff", "supervisor", "admin"), controller.getIssueAuditHistory);
