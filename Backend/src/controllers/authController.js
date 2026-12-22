@@ -81,13 +81,41 @@ const forgotPassword = async (req, res) => {
         const user = await User.findOne({ email });
         if (!user) return res.status(200).json({ message: "If the account exists, a reset link will be sent" });
 
+        const emailApiKey = process.env.RESEND_API_KEY;
+        const emailFrom = process.env.EMAIL_FROM;
+        const frontendUrl = process.env.FRONTEND_URL;
+        if (!emailApiKey || !emailFrom || !frontendUrl) {
+            return res.status(503).json({ message: "Password reset email is not configured. Contact your campus administrator." });
+        }
+
         const token = crypto.randomBytes(32).toString("hex");
         user.resetPasswordToken = crypto.createHash("sha256").update(token).digest("hex");
         user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
         await user.save();
 
-        // Email delivery can be connected later. Never log the raw token in production.
-        if (process.env.NODE_ENV !== "production") console.log(`Password reset token for ${email}: ${token}`);
+        const resetUrl = `${frontendUrl.replace(/\\/+$/, "")}/reset-password/${token}`;
+        const emailResponse = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${emailApiKey}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                from: emailFrom,
+                to: [user.email],
+                subject: "Reset your FixMyCampus password",
+                html: `<p>We received a request to reset your FixMyCampus password.</p><p><a href="${resetUrl}">Reset password</a></p><p>This link expires in 15 minutes. If you did not request this, you can ignore this email.</p>`
+            })
+        });
+
+        if (!emailResponse.ok) {
+            user.resetPasswordToken = null;
+            user.resetPasswordExpires = null;
+            await user.save();
+            console.error("Password reset email delivery failed:", emailResponse.status);
+            return res.status(502).json({ message: "Could not send the password reset email. Please try again later." });
+        }
+
         return res.status(200).json({ message: "If the account exists, a reset link will be sent" });
     } catch (error) { return res.status(500).json({ message: "Server error" }); }
 };
