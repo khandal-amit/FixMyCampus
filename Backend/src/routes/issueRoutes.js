@@ -20,6 +20,7 @@ router.get("/:id/duplicate-candidates", protect, authorize("admin", "supervisor"
 router.patch("/:id/merge", protect, authorize("admin", "supervisor"), controller.mergeIssue);
 router.patch("/:id/close", protect, authorize("supervisor", "admin"), controller.closeIssue);
 router.get("/:id/recommend-staff", protect, authorize("supervisor", "admin"), controller.getAssignmentRecommendation);
+router.get("/:id/merged-original", protect, authorize("reporter"), controller.getMergedOriginalIssue);
 router.get("/:id/audit-log", protect, authorize("reporter", "staff", "supervisor", "admin"), controller.getIssueAuditHistory);
 router.get("/:id/audit", protect, authorize("reporter", "staff", "supervisor", "admin"), controller.getIssueAuditHistory);
 
