@@ -6,7 +6,7 @@ const notificationSchema = new mongoose.Schema(
         issue: { type: mongoose.Schema.Types.ObjectId, ref: "Issue", default: null, index: true },
         type: {
             type: String,
-            enum: ["issue_assigned", "issue_escalated", "sla_breached", "issue_resolved", "issue_closed"],
+            enum: ["issue_assigned", "issue_escalated", "sla_breached", "issue_resolved", "issue_closed", "issue_merged"],
             required: true
         },
         title: { type: String, required: true, maxlength: 150 },
