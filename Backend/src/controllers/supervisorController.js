@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
+const Issue = require("../models/Issue");
 const { cleanString, isValidEmail, isStrongEnoughPassword, isValidObjectId } = require("../utils/validation");
 
 const categories = ["electrical", "plumbing", "cleaning", "internet", "furniture"];
@@ -44,10 +45,28 @@ const updateStaff = async (req, res) => {
 };
 
 const deactivateStaff = async (req, res) => {
-    if (!isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid staff ID" });
-    const staff = await User.findOneAndUpdate({ _id: req.params.id, role: "staff", supervisorId: req.user.userId, isActive: true }, { isActive: false }, { returnDocument: "after" }).select("name email role staffCategory isActive");
-    if (!staff) return res.status(404).json({ message: "Active staff not found" });
-    return res.json({ message: "Staff deactivated successfully", staff });
+    try {
+        if (!isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid staff ID" });
+        const staff = await User.findOne({ _id: req.params.id, role: "staff", supervisorId: req.user.userId, isActive: true });
+        if (!staff) return res.status(404).json({ message: "Active staff not found" });
+
+        const activeIssueCount = await Issue.countDocuments({
+            assignedTo: staff._id,
+            status: { $in: ["assigned", "in_progress"] }
+        });
+        if (activeIssueCount > 0) {
+            return res.status(409).json({
+                message: "Reassign or resolve this staff member's active issues before deactivation",
+                activeIssueCount
+            });
+        }
+
+        staff.isActive = false;
+        await staff.save();
+        return res.json({ message: "Staff deactivated successfully", staff: { _id: staff._id, name: staff.name, email: staff.email, role: staff.role, staffCategory: staff.staffCategory, isActive: staff.isActive } });
+    } catch (error) {
+        return res.status(500).json({ message: "Server error" });
+    }
 };
 
 module.exports = { createStaff, getStaff, updateStaff, deactivateStaff };
