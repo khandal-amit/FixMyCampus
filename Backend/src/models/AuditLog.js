@@ -7,7 +7,7 @@ const auditLogSchema = new mongoose.Schema(
         actorType: { type: String, enum: ["user", "system"], default: "user" },
         action: {
             type: String,
-            enum: ["created", "assigned", "status_changed", "resolved", "closed", "reopened", "rejected", "escalated", "merged"],
+            enum: ["created", "assigned", "status_changed", "priority_confirmed", "resolved", "closed", "reopened", "rejected", "escalated", "merged"],
             required: true
         },
         previousStatus: { type: String, default: null },
