@@ -53,6 +53,8 @@ const issueSchema = new mongoose.Schema(
         slaDeadline: { type: Date, default: null, index: true },
         escalationDeadline: { type: Date, default: null, index: true },
         escalationLevel: { type: Number, enum: [0, 1, 2], default: 0 },
+        escalationIntervalHours: { type: Number, min: 1, max: 720, default: null },
+        maxEscalationLevel: { type: Number, enum: [1, 2], default: 2 },
         nextEscalationDeadline: { type: Date, default: null, index: true },
         isEscalated: { type: Boolean, default: false, index: true },
         slaBreached: { type: Boolean, default: false, index: true },
