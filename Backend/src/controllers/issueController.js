@@ -912,6 +912,52 @@ const mergeIssue = async (req, res) => {
     }
 };
 
+const getMergedOriginalIssue = async (req, res) => {
+    try {
+        const issueId = req.params.id;
+        if (!isValidObjectId(issueId)) {
+            return res.status(400).json({ message: "Invalid issue ID" });
+        }
+
+        const mergedReport = await Issue.findById(issueId)
+            .select("reportedBy status mergedIntoIssueId");
+
+        if (!mergedReport) {
+            return res.status(404).json({ message: "Merged report not found" });
+        }
+
+        if (req.user.role !== "reporter" ||
+            mergedReport.reportedBy.toString() !== req.user.userId ||
+            mergedReport.status !== "merged" ||
+            !mergedReport.mergedIntoIssueId) {
+            return res.status(403).json({ message: "You cannot view the original issue for this report" });
+        }
+
+        const original = await Issue.findById(mergedReport.mergedIntoIssueId)
+            .select("title category location status priority createdAt updatedAt");
+
+        if (!original) {
+            return res.status(404).json({ message: "The original issue is no longer available" });
+        }
+
+        return res.json({
+            originalIssue: {
+                id: original._id,
+                title: original.title,
+                category: original.category,
+                location: original.location,
+                status: original.status,
+                priority: original.priority,
+                createdAt: original.createdAt,
+                updatedAt: original.updatedAt
+            }
+        });
+    } catch (error) {
+        console.error("Merged original issue lookup error:", error.message);
+        return res.status(500).json({ message: "Could not load original issue status" });
+    }
+};
+
 const getIssueAuditHistory = async (req, res) => {
     try {
         const issueId = req.params.id;
@@ -1019,6 +1065,7 @@ module.exports = {
     closeIssue,
     mergeIssue,
     getDuplicateCandidates,
+    getMergedOriginalIssue,
     getIssueAuditHistory,
     getAssignmentRecommendation
 };
