@@ -191,7 +191,9 @@ const monitorSLA = async () => {
             details: "SLA deadline exceeded. Issue marked as SLA breached."
         });
 
-        if (recipient) {
+        // Do not send a breach notice if the issue was resolved while
+        // the audit record was being written.
+        if (recipient && await isIssueStillActive(updated._id)) {
             await createNotification({
                 recipient,
                 issue: updated._id,
