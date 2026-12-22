@@ -86,21 +86,39 @@ const findWithIndexedFallback = async (newIssue, limit) => {
     return rankCandidates(newIssue, issues, limit);
 };
 
-const findPotentialDuplicates = async (newIssue, limit = 10) => {
-    if (!newIssue.embedding?.length) return [];
+const findPotentialDuplicates = async (newIssue, limit = 10, options = {}) => {
+    if (!newIssue.embedding?.length) {
+        return options.includeMetadata
+            ? { candidates: [], searchMode: "not-run", warning: "Embedding is missing" }
+            : [];
+    }
 
     if (process.env.ATLAS_VECTOR_SEARCH_ENABLED === "true") {
         try {
-            return await findWithVectorSearch(newIssue, limit);
+            const candidates = await findWithVectorSearch(newIssue, limit);
+            return options.includeMetadata
+                ? { candidates, searchMode: "atlas-vector-search", warning: null }
+                : candidates;
         } catch (error) {
             console.error(
                 "Atlas Vector Search unavailable; using indexed fallback:",
                 error.message
             );
+            const candidates = await findWithIndexedFallback(newIssue, limit);
+            return options.includeMetadata
+                ? {
+                    candidates,
+                    searchMode: "indexed-fallback",
+                    warning: error.message
+                }
+                : candidates;
         }
     }
 
-    return findWithIndexedFallback(newIssue, limit);
+    const candidates = await findWithIndexedFallback(newIssue, limit);
+    return options.includeMetadata
+        ? { candidates, searchMode: "indexed-fallback", warning: "Atlas Vector Search is disabled" }
+        : candidates;
 };
 
 module.exports = findPotentialDuplicates;
