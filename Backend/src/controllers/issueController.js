@@ -12,6 +12,7 @@ const getRecommendedStaff = require("../services/assignmentService");
 const generateEmbedding = require("../services/embeddingService");
 const findPotentialDuplicates = require("../services/duplicateDetectionService");
 const calculateIssueSimilarity = require("../services/issueSimilarityService");
+const uploadIssueImage = require("../services/cloudinaryUploadService");
 
 const { cleanString, isValidObjectId } = require("../utils/validation");
 
@@ -94,6 +95,13 @@ const createIssue = async (req, res) => {
         // First classify the issue
         const aiResult = classifyIssue(title, description);
 
+        // Upload to Cloudinary when configured; otherwise keep local development storage.
+        const imageUrl = req.file
+            ? (req.file.buffer
+                ? await uploadIssueImage(req.file)
+                : `/uploads/${req.file.filename}`)
+            : null;
+
         // Create embedding for duplicate checking
         const embeddingText =
             `Title: ${title}\n` +
@@ -112,9 +120,7 @@ const createIssue = async (req, res) => {
             aiPriority: aiResult.priority,
             aiConfidence: aiResult.confidence,
             embedding,
-            image: req.file
-                ? `/uploads/${req.file.filename}`
-                : null,
+            image: imageUrl,
             reportedBy: req.user.userId
         });
 
