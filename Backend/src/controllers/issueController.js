@@ -253,7 +253,8 @@ const getIssues = async (req, res) => {
         "in_progress",
         "resolved",
         "closed",
-        "rejected"
+        "rejected",
+        "merged"
     ];
 
     if (req.query.status && validStatuses.includes(req.query.status)) {
@@ -291,6 +292,7 @@ const getIssues = async (req, res) => {
         .populate("reportedBy", "name email role")
         .populate("assignedTo", "name email role staffCategory")
         .populate("escalatedTo", "name email role")
+        .populate("mergedIntoIssueId", "title status")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit);
@@ -870,9 +872,10 @@ const mergeIssue = async (req, res) => {
 
         source.duplicateOf = target._id;
         source.mergedIntoIssueId = target._id;
-        source.status = "closed";
-        source.closedAt = new Date();
-        source.resolutionNote = `Merged into issue ${target._id}`;
+        source.status = "merged";
+        source.closedAt = null;
+        source.resolvedAt = null;
+        source.resolutionNote = `Merged as a duplicate into issue ${target._id}`;
 
         await source.save();
 
@@ -881,16 +884,16 @@ const mergeIssue = async (req, res) => {
             userId: req.user.userId,
             action: "merged",
             previousStatus,
-            newStatus: "closed",
-            details: `Merged into issue ${target._id}`
+            newStatus: "merged",
+            details: `Merged as duplicate into issue ${target._id}`
         });
 
         await createNotification({
             recipient: source.reportedBy,
             issue: source._id,
-            type: "issue_closed",
-            title: "Issue Merged",
-            message: "Your issue has been merged into an existing issue."
+            type: "issue_merged",
+            title: "Your report was merged as a duplicate",
+            message: `Your report was merged into "${target.title}" (issue #${String(target._id).slice(-6)}). You can track the original report from My Issues.`
         });
 
         return res.json({
