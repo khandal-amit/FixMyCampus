@@ -527,6 +527,11 @@ const updateIssueStatus = async (req, res) => {
             rejected: ["reported"]
         };
 
+        // Closing a resolved issue is reserved for supervisor/admin approval.
+        if (status === "closed") {
+            return res.status(403).json({ message: "Only a supervisor or admin can close a resolved issue" });
+        }
+
         const nextStatuses = allowedTransitions[issue.status] || [];
 
         if (!nextStatuses.includes(status)) {
