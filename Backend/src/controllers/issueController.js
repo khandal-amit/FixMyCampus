@@ -714,6 +714,85 @@ const closeIssue = async (req, res) => {
     }
 };
 
+const canSupervisorReviewIssue = async (issue, supervisorId) => {
+    if (issue.status === "reported" && !issue.assignedTo) {
+        return true;
+    }
+
+    if (!issue.assignedTo) {
+        return false;
+    }
+
+    return !!(await User.exists({
+        _id: issue.assignedTo,
+        role: "staff",
+        supervisorId
+    }));
+};
+
+const getDuplicateCandidates = async (req, res) => {
+    try {
+        const issueId = req.params.id;
+
+        if (!isValidObjectId(issueId)) {
+            return res.status(400).json({ message: "Invalid issue ID" });
+        }
+
+        const issue = await Issue.findById(issueId).select("+embedding");
+
+        if (!issue) {
+            return res.status(404).json({ message: "Issue not found" });
+        }
+
+        if (!ACTIVE_STATUSES.includes(issue.status) || issue.mergedIntoIssueId) {
+            return res.status(409).json({ message: "Duplicate review is available only for active, unmerged issues" });
+        }
+
+        if (req.user.role === "supervisor") {
+            const allowed = await canSupervisorReviewIssue(issue, req.user.userId);
+            if (!allowed) {
+                return res.status(403).json({ message: "You can review duplicates only for unassigned reports or issues handled by your team" });
+            }
+        }
+
+        const result = await findPotentialDuplicates(issue, 10, { includeMetadata: true });
+        let candidates = result.candidates;
+
+        if (req.user.role === "supervisor" && candidates.length) {
+            const staffIds = await User.find({
+                role: "staff",
+                supervisorId: req.user.userId
+            }).distinct("_id");
+
+            const candidateIds = candidates.map(candidate => candidate.issueId);
+            const visibleIssues = await Issue.find({
+                _id: { $in: candidateIds },
+                $or: [
+                    { assignedTo: { $in: staffIds } },
+                    { status: "reported", assignedTo: null }
+                ]
+            }).distinct("_id");
+
+            const visibleIds = new Set(visibleIssues.map(id => String(id)));
+            candidates = candidates.filter(candidate => visibleIds.has(String(candidate.issueId)));
+        }
+
+        return res.json({
+            issueId: issue._id,
+            threshold: DUPLICATE_THRESHOLD,
+            searchMode: result.searchMode,
+            warning: result.warning,
+            candidates: candidates.map(candidate => ({
+                ...candidate,
+                isLikelyDuplicate: candidate.similarity >= DUPLICATE_THRESHOLD
+            }))
+        });
+    } catch (error) {
+        console.error("Duplicate candidate review error:", error.message);
+        return res.status(500).json({ message: "Could not load duplicate candidates" });
+    }
+};
+
 const mergeIssue = async (req, res) => {
     try {
         const sourceId = req.params.id;
@@ -753,17 +832,23 @@ const mergeIssue = async (req, res) => {
         }
 
         const isAdmin = req.user.role === "admin";
-
         const isSupervisor = req.user.role === "supervisor";
 
-        const isReporter =
-            req.user.role === "reporter" &&
-            source.reportedBy.toString() === req.user.userId;
-
-        if (!isAdmin && !isSupervisor && !isReporter) {
+        if (!isAdmin && !isSupervisor) {
             return res.status(403).json({
-                message: "You are not allowed to merge this issue"
+                message: "Only a supervisor or admin can confirm a duplicate merge"
             });
+        }
+
+        if (isSupervisor) {
+            const sourceAllowed = await canSupervisorReviewIssue(source, req.user.userId);
+            const targetAllowed = await canSupervisorReviewIssue(target, req.user.userId);
+
+            if (!sourceAllowed || !targetAllowed) {
+                return res.status(403).json({
+                    message: "You can merge only issues visible to your team"
+                });
+            }
         }
 
         let similarity = null;
@@ -930,6 +1015,7 @@ module.exports = {
     updateIssueStatus,
     closeIssue,
     mergeIssue,
+    getDuplicateCandidates,
     getIssueAuditHistory,
     getAssignmentRecommendation
 };
