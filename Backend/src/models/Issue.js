@@ -37,7 +37,7 @@ const issueSchema = new mongoose.Schema(
         },
         status: {
             type: String,
-            enum: ["reported", "assigned", "in_progress", "resolved", "closed", "rejected"],
+            enum: ["reported", "assigned", "in_progress", "resolved", "closed", "rejected", "merged"],
             default: "reported",
             index: true
         },
